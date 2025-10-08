@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Clasificador de Residuos con IA</title>
+  <style>
+    :root{
+      --bg1:#667eea; --bg2:#764ba2; --ink:#333; --ink2:#25314b; --panel:#ffffff;
+      --muted:#f8f9fa; --chip:#eef2ff; --brand:#3b4aa5; --accent:#1a73e8;
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family: Arial, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      max-width: 980px; margin: 0 auto; padding: 20px;
+      background: linear-gradient(135deg,var(--bg1) 0%,var(--bg2) 100%);
+      min-height: 100vh; color: var(--ink);
+    }
+    .container{background:var(--panel);padding:28px;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.28)}
+
+    h1{margin:0 0 10px;text-align:center;color:#2b2f42}
+    .sub{margin:6px 0 18px;text-align:center;color:#4b4f66}
+
+    .banner{
+      display:flex;gap:12px;align-items:center;margin:14px 0 20px;
+      padding:14px 16px;border-radius:12px;background:#f4f7ff;
+      border-left:6px solid var(--bg1);color:var(--ink2);line-height:1.45;
+    }
+    .banner .emo{font-size:28px}
+    .banner b{color:var(--brand)}
+
+    .botones{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:18px 0 8px}
+    .btn,.btn-file{
+      background:linear-gradient(135deg,var(--bg1),var(--bg2)); color:#fff; border:0;
+      padding:14px 22px; border-radius:999px; cursor:pointer; font-weight:700; letter-spacing:.2px;
+      box-shadow:0 6px 18px rgba(118,75,162,.25); transition:.15s transform,.15s opacity;
+    }
+    .btn:hover,.btn-file:hover{transform:translateY(-2px);opacity:.95}
+    .btn:disabled{opacity:.55;cursor:not-allowed}
+    #file-upload{display:none}
+
+    #webcam-container{text-align:center;margin:16px 0}
+    #webcam-container canvas{border:3px solid var(--bg1);border-radius:12px;max-width:100%}
+    #imagen-subida{max-width:100%;max-height:420px;display:none;margin:16px auto;border:3px solid var(--bg2);border-radius:12px}
+
+    #resultado{
+      text-align:center;margin:14px 0;padding:18px;background:#f0f2f6;
+      border-radius:12px;font-size:17px
+    }
+    .info-completa{display:none;margin-top:24px}
+    .info-completa.visible{display:block}
+    .info-completa h2{text-align:center;color:var(--bg1);margin:0 0 16px}
+    .seccion{background:#fff;padding:18px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:16px}
+    .seccion h3{margin:0 0 10px;color:#2d324b;border-bottom:2px solid var(--bg1);padding-bottom:8px}
+    .item{padding:12px;margin:10px 0;background:var(--muted);border-radius:10px;border-left:4px solid var(--bg1)}
+    a{color:var(--accent);text-decoration:none;font-weight:700}
+    a:hover{text-decoration:underline}
+
+    /* Explorador */
+    .explora{margin:18px 0 6px}
+    .chips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+    .chip{background:#eef2ff;border:1px solid #dfe4ff;border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:700;color:#4250b6}
+    .chip:focus{outline:2px solid #c7cffb}
+    .search{width:100%;padding:12px 14px;border:1px solid #e3e6ef;border-radius:12px;margin-bottom:12px}
+    .meta{color:#4b4f66;margin-bottom:8px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+    .card{background:#fff;border:1px solid #eceff8;border-radius:12px;padding:14px 16px;box-shadow:0 2px 8px rgba(0,0,0,.05);cursor:pointer}
+    .card h4{margin:0 0 6px;color:#2b2f42}
+    .card .sub{margin:0 0 8px;color:#5b637a}
+    .card .etik{display:inline-block;background:#f1f3ff;color:#3b4aa5;border:1px solid #dfe4ff;border-radius:999px;padding:4px 10px;font-weight:700}
+
+    /* Modal */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:20px;z-index:99}
+    .modal.show{display:flex}
+    .modal .panel{background:#fff;max-width:980px;width:100%;max-height:90vh;overflow:auto;border-radius:16px;padding:24px 20px}
+    .modal .close{display:flex;justify-content:flex-end;margin-bottom:8px}
+    .xbtn{background:#f1f3ff;border:1px solid #e0e6ff;border-radius:10px;padding:8px 10px;cursor:pointer;font-weight:700;color:#3b4aa5}
+    .modal h2{margin:0 0 6px;color:#2b2f42}
+    .muted{color:#657096}
+    .lead{font-size:1.05rem;margin:6px 0 14px}
+    .bul{margin:0 0 10px;padding-left:18px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🌍 Clasificador de Residuos con IA</h1>
+    <p class="sub">Sube una foto o usa la cámara. El modelo identifica la clase y te despliega información ampliada (CSC).</p>
+
+    <div class="banner">
+      <div class="emo">⚖️🧪🤝</div>
+      <div>
+        <b>Cuestiones Sociocientíficas (CSC):</b> problemas reales donde <b>ciencia</b>, <b>sociedad</b> y
+        <b>política</b> se cruzan. Esta app no solo clasifica: abre conversación sobre <b>normas</b>, <b>actores</b>,
+        <b>conflictos</b> y <b>alternativas</b> locales.
+      </div>
+    </div>
+
+    <!-- ===== Explorador (pestañas -> lecturas, grilla -> todos los materiales) ===== -->
+    <section id="explora" class="explora">
+      <div class="chips">
+        <button class="chip" data-reading="todos">🧩 Introducción</button>
+        <button class="chip" data-reading="ciencia">🔬 Ciencia</button>
+        <button class="chip" data-reading="sociedad">🤝 Sociedad</button>
+        <button class="chip" data-reading="politica">⚖️ Política</button>
+        <button class="chip" data-reading="ambiente">🌿 Ambiente</button>
+        <button class="chip" data-reading="reciclaje">♻️ Reciclaje/Alternativas</button>
+      </div>
+      <input id="search-residuos" class="search" type="search" placeholder="Buscar (p. ej. PET, cartón, aceite usado, pilas)" />
+      <div class="meta"><span id="res-count"></span></div>
+      <div id="res-list" class="grid"></div>
+    </section>
+
+    <!-- Controles -->
+    <div class="botones">
+      <label for="file-upload" class="btn-file btn">📁 Subir Foto</label>
+      <input type="file" id="file-upload" accept="image/*">
+      <button id="btn-camara" class="btn" onclick="activarCamara()">📷 Activar Cámara</button>
+      <button id="btn-clasificar" class="btn" onclick="clasificarImagen()" disabled>🔍 Clasificar</button>
+    </div>
+
+    <!-- Vistas -->
+    <div style="text-align:center">
+      <div id="webcam-container"></div>
+      <img id="imagen-subida" alt="">
+    </div>
+
+    <div id="resultado">Selecciona una opción para comenzar</div>
+    <div id="info-completa" class="info-completa"></div>
+  </div>
+
+  <!-- Modal genérico -->
+  <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="panel">
+      <div class="close"><button class="xbtn" onclick="cerrarModal()">✖ Cerrar</button></div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Librerías IA -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+  <script>
+    /* ==================== IA ==================== */
+    const URL = "https://teachablemachine.withgoogle.com/models/_V4Y4HS0g/";
+    let model, webcam, maxPredictions;
+    let imagenParaClasificar = null;
+    let camaraActiva = false;
+
+    function setExploraVisible(show){
+      const ex = document.getElementById('explora');
+      if(!ex) return;
+      ex.style.display = show ? '' : 'none';
+    }
+
+    function normalizaClase(name){
+      let s = (name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      if(s.includes('plast')) return 'plasticos';
+      if(s.includes('organi')) return 'organico';
+      if(s.includes('carton')) return 'carton';
+      if(s.includes('papel')) return 'papel';
+      return s;
+    }
+
+    document.getElementById('file-upload').onchange = function(e){
+      const archivo = e.target.files[0];
+      if(!archivo) return;
+      const reader = new FileReader();
+      reader.onload = function(ev){
+        const img = document.getElementById('imagen-subida');
+        img.src = ev.target.result;
+        img.style.display = 'block';
+        setExploraVisible(false);
+        if(webcam){ webcam.stop(); document.getElementById('webcam-container').innerHTML = ''; }
+        imagenParaClasificar = new Image();
+        imagenParaClasificar.onload = function(){
+          document.getElementById('btn-clasificar').disabled = false;
+          document.getElementById('resultado').innerHTML = '✅ Imagen cargada. Haz clic en Clasificar';
+          cargarModeloSiNoExiste();
+        };
+        imagenParaClasificar.src = ev.target.result;
+      };
+      reader.readAsDataURL(archivo);
+    };
+
+    async function activarCamara(){
+      const btn = document.getElementById('btn-camara');
+      btn.disabled = true; btn.textContent = '⏳ Cargando...';
+      try{
+        await cargarModeloSiNoExiste();
+        document.getElementById('imagen-subida').style.display = 'none';
+        imagenParaClasificar = null;
+        if(webcam) webcam.stop();
+        const flip = true;
+        webcam = new tmImage.Webcam(400,400,flip);
+        await webcam.setup({ facingMode: "environment" });
+        await webcam.play();
+        document.getElementById('webcam-container').innerHTML = '';
+        document.getElementById('webcam-container').appendChild(webcam.canvas);
+        setExploraVisible(false);
+        btn.textContent = '✅ Cámara Activa';
+        btn.disabled = false;
+        document.getElementById('btn-clasificar').disabled = false;
+        document.getElementById('resultado').innerHTML = '✅ Cámara lista. Muestra un residuo y clasifica';
+        camaraActiva = true;
+        loop();
+      }catch(err){
+        btn.disabled = false; btn.textContent = '📷 Activar Cámara';
+        document.getElementById('resultado').innerHTML = '❌ Error: ' + (err?.message || 'undefined') + '<br>Intenta con "Subir Foto"';
+      }
+    }
+
+    async function cargarModeloSiNoExiste(){
+      if(model) return;
+      document.getElementById('resultado').innerHTML = '⏳ Cargando modelo de IA...';
+      model = await tmImage.load(URL + "model.json", URL + "metadata.json");
+      maxPredictions = model.getTotalClasses();
+    }
+    function loop(){ if(webcam && camaraActiva){ webcam.update(); requestAnimationFrame(loop); } }
+
+    async function clasificarImagen(){
+      document.getElementById('btn-clasificar').disabled = true;
+      document.getElementById('resultado').innerHTML = '🔄 Analizando...';
+      try{
+        await cargarModeloSiNoExiste();
+        let prediction;
+        if(imagenParaClasificar){
+          const c = document.createElement('canvas');
+          c.width = imagenParaClasificar.width; c.height = imagenParaClasificar.height;
+          c.getContext('2d').drawImage(imagenParaClasificar,0,0);
+          prediction = await model.predict(c);
+        }else if(webcam){
+          prediction = await model.predict(webcam.canvas);
+        }else{
+          throw new Error('No hay imagen para clasificar');
+        }
+        let mejor = prediction[0];
+        for(let i=1;i<prediction.length;i++){
+          if(prediction[i].probability > mejor.probability) mejor = prediction[i];
+        }
+        const porcentaje = (mejor.probability * 100).toFixed(1);
+        const clave = normalizaClase(mejor.className);
+        document.getElementById('resultado').innerHTML =
+          `<strong>🎯 Detectado: ${mejor.className}</strong><br>Confianza: ${porcentaje}%`;
+        if(mejor.probability > 0.60){ mostrarInformacion(clave); }
+        else{ document.getElementById('resultado').innerHTML += '<br><br>⚠️ Confianza baja. Mejora la iluminación.'; }
+        document.getElementById('btn-clasificar').disabled = false;
+      }catch(err){
+        document.getElementById('resultado').innerHTML = '❌ Error: ' + (err?.message || 'undefined');
+        document.getElementById('btn-clasificar').disabled = false;
+      }
+    }
+
+    /* ==================== RENDER FASE 2–3 (para la clase detectada) ==================== */
+    function mostrarInformacion(clase){
+      setExploraVisible(false);
+      const info = baseDatos[clase];
+      const cont = document.getElementById('info-completa');
+      if(!info){
+        cont.innerHTML = `<h2>⚠️ Sin información</h2>
+          <p>No hay información para: <strong>${clase}</strong></p>
+          <p>Clases disponibles: ${Object.keys(baseDatos).join(', ')}</p>`;
+        cont.classList.add('visible'); return;
+      }
+      let html = `<h2>${info.titulo}</h2>
+        <p class="lead" style="text-align:center">${info.descripcion}</p>`;
+      if(info.tipos){
+        html += '<div class="seccion"><h3>🔬 Tipos, guías y lectura</h3>';
+        info.tipos.forEach(t => { html += `<div class="item"><strong>${t.nombre}</strong><br>${t.info}</div>`; });
+        html += '</div>';
+      }
+      if(info.leyes){
+        html += '<div class="seccion"><h3>📜 Marco normativo</h3>';
+        info.leyes.forEach(l => {
+          html += `<div class="item"><strong>${l.nombre}</strong><br>${l.descripcion}<br>
+                   ${l.link ? `<a href="${l.link}" target="_blank" rel="noopener">Ver norma →</a>` : ''}</div>`;
+        });
+        html += '</div>';
+      }
+      if(info.problemas){
+        html += '<div class="seccion"><h3>⚖️ Dimensión social y política</h3>';
+        info.problemas.forEach(p => { html += `<div class="item"><strong>${p.titulo}</strong><br>${p.descripcion}</div>`; });
+        html += '</div>';
+      }
+      if(info.referencias){
+        html += '<div class="seccion"><h3>📚 Referencias (APA 7)</h3>';
+        info.referencias.forEach(r => { html += `<div class="item">${r}</div>`; });
+        html += '</div>';
+      }
+      cont.innerHTML = html; cont.classList.add('visible');
+    }
+
+    /* ==================== EXPLORADOR (pestañas -> lecturas largas; grilla -> todos) ==================== */
+    const READINGS = {
+      todos: { title:"Introducción: ¿por qué separar en la fuente?",
+        html:`<p class="lead">Separar en la fuente es la decisión cotidiana que permite que los materiales
+    <strong>mantengan su valor</strong>. Cuando papel, cartón, plásticos, metales, vidrio y orgánicos
+    se mantienen limpios y sin mezclar, se vuelven aprovechables: mejoran los precios para los
+    recicladores, se reducen costos de recolección y disposición y se evita que residuos útiles
+    terminen en el relleno sanitario. Separar también disminuye olores, vectores y riesgos para
+    quienes manejan los residuos.
+  </p>
+
+  <p>
+    En Colombia, la <strong>Resolución 2184 de 2019</strong> estandariza los colores para facilitar la
+    participación ciudadana: <strong>blanco = aprovechables</strong>, <strong>verde = orgánicos</strong> y
+    <strong>negro = no aprovechables</strong>. Buenas prácticas básicas: enjuagar envases grasosos,
+    secarlos, aplanar botellas y cajas, y mantener los orgánicos aparte para evitar que contaminen
+    el resto.
+  </p>
+
+  <p>
+    Este explorador te permite conocer <strong>materiales comunes y cómo tratarlos</strong>, con
+    información sobre separación, posibilidades de reciclaje o compostaje, impactos y alternativas
+    de reducción y reúso. La regla de oro es clara: <strong>prevenir y reutilizar primero</strong>;
+    reciclar y compostar cuando corresponda; disponer solo lo inevitable. Siempre que sea posible,
+    entrega el material <strong>limpio, seco y separado</strong> a las organizaciones de recicladores
+    de tu localidad.</p>
+             <div class="seccion"><h3>Referencias</h3><ul class="bul">
+              <li>Ministerio de Ambiente y Desarrollo Sostenible. (2019).
+      <em>Resolución 2184 de 2019</em> [Colombia].
+    </li>
+    <li>
+      United Nations Environment Programme. (2021).
+      <em>From Pollution to Solution: A Global Assessment of Marine Litter and Plastic Pollution</em>.</li></ul></div>` },
+      ciencia:{ title:"Ciencia de los residuos: materiales, ciclos y degradación",
+        html:`<p class="lead">  La ciencia de materiales ayuda a entender por qué ciertos residuos se reciclan con facilidad, por qué otros se degradan muy lentamente y qué condiciones permiten su transformación segura. Aquí se resumen las familias de materiales más comunes, sus ciclos tecnológicos o biológicos y qué significa realmente “degradarse”.</p>
+              <p><b>Plásticos.</b>  Los plásticos son <b>polímeros</b>, cadenas largas de moléculas pequeñas (monómeros). La mayoría de envases y objetos de consumo son <b>termoplásticos</b> (PET, PEAD/HDPE, PVC, PEBD/LDPE, PP, PS): se ablandan con calor y pueden reciclarse por fusión. Los <b>termoestables</b> (resinas epoxi, melamina, poliuretanos rígidos) forman redes irreversibles: no se pueden fundir y su reciclaje es complejo.</p>
+              <p><b>Metales y vidrio.</b>  El <b>aluminio</b> y el <b>acero</b> se reciclan prácticamente sin pérdida de propiedades; el aluminio secundario ahorra hasta ~95 % de energía frente a producirlo desde bauxita. El <b>vidrio</b> puede reciclarse muchas veces si se separa por color; es químicamente estable (inerte) y no libera microfragmentos tóxicos, pero su peso implica considerar logística y distancias.</p><p><b>Orgánicos.</b>  Restos de comida y poda entran al <b>ciclo biológico</b>. En rellenos sanitarios, en ausencia de oxígeno, generan <b>metano (CH₄)</b>, un gas de efecto invernadero potente. El <b>compostaje aeróbico</b> convierte esos residuos en abono cuando se mantiene la proporción adecuada de <b>carbono:nitrógeno</b> (aprox. 25–30:1), humedad “esponja escurrida” y aireación periódica. La <b>biodigestión anaerobia</b> produce biogás utilizable y un digestato que puede estabilizarse.
+</p>
+<p>
+  Para compost comunitario abierto se evitan <b>carnes, lácteos y aceites</b> porque atraen fauna y generan olores; en sistemas cerrados o biodigestores sí pueden gestionarse con capacitación.
+</p>
+              <p>La <b>degradación ambiental</b> no es “desaparición”...m </p>
+              <div class="seccion"><h3>Para profundizar</h3><ul class="bul">
+                <li>Allen, M. et al. (2019). <em>IPCC AR6</em>.</li>
+                <li>Ellen MacArthur Foundation. (2015). <em>Towards the Circular Economy</em>.</li>
+              </ul></div>` },
+      sociedad:{ title:"Sociedad: trabajo de recicladores y cultura ciudadana",
+        html:`<p class="lead">En América Latina, una parte sustantiva del <strong>aprovechamiento de materiales</strong>
+    descansa en los <strong>recicladores de oficio</strong> y sus organizaciones.
+    Cuando la ciudadanía separa limpio y seco y entrega directamente a las
+    asociaciones locales, se mejoran los ingresos de las familias recicladoras y
+    aumenta la tasa de recuperación de materiales.
+  </p>
+
+  <p>
+    En Colombia, el <strong>Decreto 596 de 2016</strong> integra a los recicladores
+    al <em>servicio público de aprovechamiento</em> (rutas, pesajes, pagos y
+    reconocimiento como prestadores). Las instituciones educativas y los hogares
+    pueden apoyar con <strong>puntos limpios</strong>, acuerdos de recolección y
+    publicación transparente de resultados (kilos recuperados y entregas).
+  </p>
+
+  <h3>Ideas de acción</h3>
+  <ul>
+    <li><strong>Acuerdos</strong> con asociaciones locales para recolección en fechas fijas
+        y entrega directa sin intermediarios.</li>
+    <li><strong>Transparencia:</strong> publicar mensualmente pesajes, entregas y precios
+        pagados por material.</li>
+    <li><strong>Aprendizaje–servicio:</strong> proyectos escolares con mapeo de rutas,
+        señalización de puntos limpios y campañas de separación.</li>
+    <li><strong>Calidad del material:</strong> entregar limpio, seco y separado; aplanar
+        cartón y botellas para facilitar el transporte.</li>
+    <li><strong>Compra responsable:</strong> priorizar productos reutilizables o con
+        contenido reciclado para dinamizar el mercado local.</li>
+  </ul>
+
+  <h3>Referencias (APA 7)</h3>
+  <ul class="refs">
+    <li>
+      Ministerio de Vivienda, Ciudad y Territorio. (2016).
+      <em>Decreto 596 de 2016</em> [Colombia].
+    </li>
+    <li>
+      WIEGO. (2020). <em>Recicladores y sistemas de gestión de residuos en América Latina</li>
+              </ul></div>` },
+      politica:{ title:"Política pública: normas, REP y compras verdes",
+        html:`<p class="lead">La política define <strong>incentivos, obligaciones y responsabilidades</strong> para
+    prevenir residuos, aumentar el aprovechamiento y proteger la salud pública.
+    En Colombia, la <strong>Resolución 2184 de 2019</strong> estandariza los
+    <em>colores de separación en la fuente</em> (blanco: aprovechables, verde: orgánicos,
+    negro: no aprovechables), facilitando la recolección selectiva y mejorando la calidad del material.
+  </p>
+
+  <p>
+    La <strong>Responsabilidad Extendida del Productor (REP)</strong> aplica a envases y empaques:
+    los productores deben organizar y financiar sistemas de posconsumo,
+    reportar metas de recolección/valorización y garantizar la <em>trazabilidad</em> del material.
+    Para gobiernos locales, los <strong>PGIRS</strong> (planes municipales) fijan metas de aprovechamiento,
+    rutas selectivas e inclusión de <em>recicladores de oficio</em>.
+  </p>
+
+  <p>
+    Las <strong>compras públicas verdes</strong> y las políticas institucionales pueden priorizar
+    bienes <em>reutilizables</em>, con <em>contenido reciclado</em> o con sistemas de
+    <em>retorno</em>, ayudando a consolidar mercados para materiales recuperados y a reducir residuos en la fuente.
+  </p>
+
+  <h3>Qué puedes implementar</h3>
+  <ul>
+    <li>Aplicar el <strong>código de colores</strong> en toda la institución y señalizar puntos limpios.</li>
+    <li>Definir <strong>metas de aprovechamiento</strong> (kg/mes) y publicar resultados con transparencia.</li>
+    <li>Incluir <strong>criterios de circularidad</strong> en compras: reutilizables, retornables o con contenido reciclado.</li>
+    <li>Articular el PGIRS institucional con <strong>asociaciones de recicladores</strong> para recolección y pagos justos.</li>
+    <li>Promover <strong>sistemas de reuso/retorno</strong> en eventos y cafeterías (vajilla y empaques retornables).</li>
+  </ul>
+
+  <h3>Referencias (APA 7)</h3>
+  <ul class="refs">
+    <li>
+      Ministerio de Ambiente y Desarrollo Sostenible. (2019).
+      <em>Resolución 2184 de 2019</em>.
+    </li>
+    <li>
+      Congreso de la República de Colombia. (2022).
+      <em>Ley 2232 de 2022</em>.</li>
+              </ul></div>` },
+      reciclaje:{ title:"Reciclaje y alternativas: reducir, reusar, reparar",
+        html:`<p class="lead">La mejor basura es la que <strong>no se genera</strong>. Por eso, antes de pensar
+    en reciclar, se priorizan acciones de <em>prevención</em>: evitar desechables,
+    alargar la vida útil de los productos y compartir/arrendar en lugar de comprar.
+  </p>
+
+  <p>
+    El <strong>ecodiseño</strong> también importa: productos durables, reparables,
+    con repuestos disponibles, <em>desmontables</em> y, cuando sea posible,
+    de <em>monomaterial</em> para facilitar el reciclaje. Diseñar para reuso y retorno
+    reduce costos y residuos a lo largo del ciclo de vida.
+  </p>
+
+  <h3>Estrategias (de mayor a menor prioridad)</h3>
+  <ol>
+    <li><strong>Prevenir</strong> (no generar el residuo).</li>
+    <li><strong>Reusar/retornar</strong> (mismo producto varias veces).</li>
+    <li><strong>Reparar</strong> y <strong>re-manufacturar</strong>.</li>
+    <li><strong>Reciclar</strong> (cerrar ciclos materiales).</li>
+    <li><strong>Disponer</strong> como última opción.</li>
+  </ol>
+
+  <h3>Referencias (APA 7)</h3>
+  <ul class="refs">
+    <li>
+      Ellen MacArthur Foundation. (2015). <em>Towards the Circular Economy</em>.</li>
+              </ul></div>` }
+    };
+
+    const RES = [
+      {id:'pet-botella', titulo:'Botella PET', subtitulo:'Polímero PET – bebidas', etiqueta:'PET(1)', terms:['pet','1','botella','plástico','envase']},
+      {id:'pp-tapa', titulo:'Tapa de PP', subtitulo:'Polipropileno – tapas', etiqueta:'PP(5)', terms:['pp','5','tapa','plástico']},
+      {id:'ldpe-bolsa', titulo:'Bolsa LDPE', subtitulo:'Polietileno baja densidad', etiqueta:'LDPE(4)', terms:['ldpe','4','bolsa','film']},
+      {id:'pvc-tuberia', titulo:'Tubería PVC', subtitulo:'Cloruro de vinilo', etiqueta:'PVC(3)', terms:['pvc','3','tuberia']},
+      {id:'ps-icopor', titulo:'Icopor/PS', subtitulo:'Poliestireno expandido', etiqueta:'PS(6)', terms:['ps','icopor','unicel']},
+      {id:'papel-blanco', titulo:'Papel blanco', subtitulo:'Oficina/cuadernos', etiqueta:'Fibra', terms:['papel','oficina','blanco']},
+      {id:'periodico', titulo:'Periódico', subtitulo:'Papel prensa', etiqueta:'Fibra', terms:['periodico','revista']},
+      {id:'papel-plastificado', titulo:'Papel plastificado', subtitulo:'Multicapa/encerado', etiqueta:'Mixto', terms:['papel plastificado','encerado','multicapa']},
+      {id:'carton-corrugado', titulo:'Cartón corrugado', subtitulo:'Cajas de embalaje', etiqueta:'Corrugado', terms:['carton','caja']},
+      {id:'tetra-pak', titulo:'Tetra Pak', subtitulo:'Multilaminado', etiqueta:'Mixto', terms:['multilaminado','tetra','pak']},
+      {id:'organicos-restos', titulo:'Restos vegetales', subtitulo:'Frutas/verduras', etiqueta:'Compost', terms:['organico','restos','compost']},
+      {id:'cafe-te-huevo', titulo:'Café, té y cáscara de huevo', subtitulo:'Aportan N y Ca', etiqueta:'Compost', terms:['cafe','té','huevo','orgánico']},
+      {id:'aceite-usado', titulo:'Aceite de cocina usado', subtitulo:'No verter al desagüe', etiqueta:'Punto limpio', terms:['aceite','usado']},
+      {id:'pilas', titulo:'Pilas y baterías', subtitulo:'Peligrosos – posconsumo', etiqueta:'Punto posconsumo', terms:['pilas','baterías','peligroso']},
+      {id:'vidrio', titulo:'Botella de vidrio', subtitulo:'Retorno/reuso', etiqueta:'Vidrio', terms:['vidrio','botella']},
+      {id:'latas', titulo:'Lata de aluminio', subtitulo:'Altamente reciclable', etiqueta:'Aluminio', terms:['lata','aluminio']},
+      {id:'ropa', titulo:'Ropa/textil', subtitulo:'Donar o reciclar fibras', etiqueta:'Textil', terms:['ropa','textil','donar']},
+      {id:'e-waste', titulo:'Residuos electrónicos', subtitulo:'RAEE – posconsumo', etiqueta:'Punto RAEE', terms:['raee','electrónicos','tecno']},
+      {id:'latas-acero', titulo:'Lata de acero', subtitulo:'Imanes – fácil separación', etiqueta:'Acero', terms:['lata','acero']},
+      {id:'carton-bebida', titulo:'Cartón para bebida', subtitulo:'Con recubrimiento', etiqueta:'Mixto', terms:['carton','bebida']},
+      {id:'juguetes-plastico', titulo:'Juguetes plásticos', subtitulo:'Difícil por mezclas', etiqueta:'Mixto', terms:['juguete','plástico']},
+      {id:'pañales', titulo:'Pañales', subtitulo:'No aprovechables', etiqueta:'Sanitario', terms:['pañal','sanitario']},
+      {id:'mascarillas', titulo:'Mascarillas', subtitulo:'Riesgo biológico', etiqueta:'Biosanitario', terms:['tapabocas','mascarilla']},
+      {id:'madera', titulo:'Madera', subtitulo:'Reuso/compostaje limitado', etiqueta:'Madera', terms:['madera']},
+      {id:'neumaticos', titulo:'Llantas', subtitulo:'Gestión especial', etiqueta:'Posconsumo', terms:['llanta','neumático']}
+    ];
+
+    const MAT_DETAILS = {
+  /* ========= PLÁSTICOS ========= */
+  'pet-botella': {
+    title: 'Botella PET (Código 1)',
+    p1: `El polietileno tereftalato (PET) es un poliéster ligero y resistente, con buena barrera a gases; por eso se usa para bebidas y alimentos.`,
+    p2: `El PET transparente es el más valioso para “bottle-to-bottle”. Etiquetas de PVC, pigmentos oscuros y restos grasos bajan la calidad del reciclaje.`,
+    degradacion: '400–500 años (si llega al ambiente).',
+    r1: `Aprovechamiento: se convierte en rPET para botellas, fibras textiles, flejes y láminas (si está limpio y separado por color).`,
+    r2: `Reuso/entrega: enjuagar y secar; aplanar; separar tapas (PP) y aros; preferir botellas transparentes.`
+  },
+
+  'pp-tapa': {
+    title: 'Tapa de PP (Código 5)',
+    p1: `El polipropileno (PP) es común en tapas, pitillos y algunos envases por su rigidez y resistencia térmica.`,
+    p2: `Es un termoplástico reciclable, pero su mezcla con otros polímeros y el tamaño pequeño de las tapas puede dificultar la recuperación.`,
+    degradacion: '300–500 años (estimado).',
+    r1: `Aprovechamiento: reciclaje en piezas de inyección (cajas, perchas, mobiliario) cuando hay acopio diferenciado.`,
+    r2: `Entrega: separar de la botella; juntar varias tapas limpias en un envase para evitar pérdidas en la recolección.`
+  },
+
+  'ldpe-bolsa': {
+    title: 'Bolsa LDPE (Código 4)',
+    p1: `El polietileno de baja densidad (LDPE) se usa en bolsas y films por su flexibilidad.`,
+    p2: `Cuando está sucio o muy delgado, su reciclaje es poco rentable. Programas de recolección específica mejoran su destino.`,
+    degradacion: '> 500 años (ambiente).',
+    r1: `Aprovechamiento: pelletizado para bolsas negras/film agrícola, o madera plástica si se acopia limpio.`,
+    r2: `Alternativa: preferir bolsas reutilizables; evitar mezclar con orgánicos o papeles húmedos.`
+  },
+
+  'pvc-tuberia': {
+    title: 'Tubería PVC (Código 3)',
+    p1: `El policloruro de vinilo (PVC) destaca por su resistencia química; se usa en tubería, perfiles y tarjetas.`,
+    p2: `Contiene cloro y aditivos: al quemarse libera compuestos tóxicos. Su mezcla en flujos de otros plásticos contamina el reciclaje.`,
+    degradacion: '> 1.000 años.',
+    r1: `Aprovechamiento: reciclaje mecánico controlado (perfiles, tuberías) cuando hay trazabilidad.`,
+    r2: `Entrega: no mezclar con PET/PE/PP; nunca incinerar; consultar gestor especializado.`
+  },
+
+  'ps-icopor': {
+    title: 'Icopor/PS (Código 6)',
+    p1: `Material espumado de poliestireno, muy liviano y voluminoso; se usa en empaques de comida y protección.`,
+    p2: `Su densidad baja lo hace poco rentable en recolecciones convencionales; algunos municipios tienen puntos específicos.`,
+    degradacion: 'Siglos (muy persistente).',
+    r1: `Aprovechamiento: compactación y reciclaje a PS sólido (marcos, piezas) en cadenas especializadas.`,
+    r2: `Recomendación: evitar en alimentos calientes/grasos; preferir recipientes retornables o compostables certificados.`
+  },
+
+  /* ========= PAPEL/CARTÓN ========= */
+  'papel-blanco': {
+    title: 'Papel blanco de oficina',
+    p1: `Fibra de celulosa de buena calidad; se recicla 5–7 veces si se mantiene limpio y seco.`,
+    p2: `Quitar clips, espirales y fundas plásticas. La grasa o humedad arruinan lotes y bajan el precio al reciclador.`,
+    degradacion: '2–6 meses (ambiente).',
+    r1: `Aprovechamiento: papel tissue, cartón, nuevos papeles finos según calidad.`,
+    r2: `Prevención: impresión a doble cara, digitalización y compras con contenido reciclado.`
+  },
+
+  'periodico': {
+    title: 'Periódico y revistas',
+    p1: `Papel prensa de fibra corta; se recicla para nuevos papeles y cartones.`,
+    p2: `Evitar tintas húmedas o mezclas con orgánicos; apilar y amarrar para facilitar el acopio.`,
+    degradacion: '2–6 meses.',
+    r1: `Aprovechamiento: cartón corrugado, papel prensa reciclado, embalajes.`,
+    r2: `Reuso: empaques, protección de superficies, manualidades educativas.`
+  },
+
+  'papel-plastificado': {
+    title: 'Papel plastificado/encerado',
+    p1: `Sustrato de papel con película plástica o cera (multicapa) para alimentos y menaje.`,
+    p2: `La separación de capas es compleja; pocas plantas lo procesan. Suele terminar como rechazo si llega sucio.`,
+    degradacion: 'Meses a años.',
+    r1: `Consulta: verificar puntos o gestores que reciban multilaminados específicos.`,
+    r2: `Prevención: preferir alternativas sin recubrimientos o reutilizables.`
+  },
+
+  'carton-corrugado': {
+    title: 'Cartón corrugado',
+    p1: `Estructura de onda y dos caras planas; muy demandado en reciclaje cuando está seco.`,
+    p2: `Cuando se moja pierde resistencia, se devalúa y contamina otros materiales.`,
+    degradacion: '~ 1 año (si se humedece).',
+    r1: `Aprovechamiento: volver a cartón, cartulinas, embalajes.`,
+    r2: `Entrega: aplanar cajas; retirar cintas; mantener en bodega seca.`
+  },
+
+  'tetra-pak': {
+    title: 'Tetra Pak (multilaminado)',
+    p1: `Combinación de cartón + polímero + aluminio; requiere plantas específicas para separar y recuperar fracciones.`,
+    p2: `El acopio limpio y compactado mejora la viabilidad del reciclaje.`,
+    degradacion: 'Años (según exposición).',
+    r1: `Aprovechamiento: recuperación de fibra; el polialuminio se usa en láminas o mobiliario.`,
+    r2: `Entrega: enjuagar, escurrir, aplanar; confirmar puntos activos en tu municipio.`
+  },
+
+  /* ========= ORGÁNICOS ========= */
+  'organicos-restos': {
+    title: 'Restos vegetales de cocina',
+    p1: `Cáscaras y restos de frutas/verduras con alto contenido de agua; ideales para compostaje.`,
+    p2: `Contienen nitrógeno y humedad; requieren mezclar con material seco para un proceso estable.`,
+    degradacion: 'Semanas–meses (compost).',
+    r1: `Compostaje: relación 2 partes secas (hojas, cartón sin tinta) por 1 parte húmeda; airear semanalmente.`,
+    r2: `Resultado: el abono mejora suelos y reduce metano en rellenos sanitarios.`
+  },
+
+  'cafe-te-huevo': {
+    title: 'Café, té y cáscara de huevo',
+    p1: `Aportan nitrógeno (posos de café y té) y calcio (cáscaras); buen complemento para compost.`,
+    p2: `Las cáscaras trituradas aceleran el proceso; bolsas de té sintéticas no son compostables.`,
+    degradacion: 'Semanas–meses.',
+    r1: `Aprovechamiento: compost doméstico/escolar; usar como enmienda en huertas.`,
+    r2: `Consejo: evitar filtros con recubrimientos plásticos; preferir materiales sin tratar.`
+  },
+
+  /* ========= VIDRIO / METALES ========= */
+  'vidrio-botella': {
+    title: 'Botella de vidrio',
+    p1: `Inerte y 100% reciclable infinitas veces sin perder calidad.`,
+    p2: `La separación por color (verde, ámbar, transparente) mejora el valor; tapas y aros van por separado.`,
+    degradacion: 'Prácticamente no se degrada.',
+    r1: `Aprovechamiento: nuevo vidrio (calcín) para envases y productos industriales.`,
+    r2: `Reuso: priorizar retornables; no mezclar con cerámica o cristal (contaminan el proceso).`
+  },
+
+  'aluminio-lata': {
+    title: 'Lata de aluminio',
+    p1: `Metal de alto valor en reciclaje por su ahorro energético respecto a producir aluminio primario.`,
+    p2: `Muy demandado por chatarrerías y cadenas formales; fácil de compactar.`,
+    degradacion: '100–200 años (ambiente).',
+    r1: `Aprovechamiento: vuelve a latas u otros productos de aluminio en ciclos cerrados.`,
+    r2: `Entrega: aplastar para optimizar volumen; mantener limpio para mejor precio.`
+  },
+
+  'acero-lata': {
+    title: 'Lata de acero/hojalata',
+    p1: `Envases magnéticos (fáciles de separar); usados para alimentos y pinturas.`,
+    p2: `Reciclaje extendido; el estañado no impide su recuperación en acerías.`,
+    degradacion: '50–100 años (ambiente).',
+    r1: `Aprovechamiento: vuelve a acero para construcción y manufactura.`,
+    r2: `Entrega: escurrir restos; evitar mezclar con residuos peligrosos.`
+  },
+
+  /* ========= PELIGROSOS Y ESPECIALES ========= */
+  'aceite-usado': {
+    title: 'Aceite de cocina usado',
+    p1: `Si se vierte al desagüe contamina agua y obstruye alcantarillado.`,
+    p2: `Puede aprovecharse para biodiésel o jabones si se entrega a gestores autorizados.`,
+    degradacion: 'No aplica (alto impacto si se vierte).',
+    r1: `Aprovechamiento: almacenar en botella cerrada y llevar a puntos de acopio.`,
+    r2: `Advertencia: nunca verter al lavaplatos o suelo.`
+  },
+
+  'pilas-bateria': {
+    title: 'Pilas y baterías pequeñas',
+    p1: `Residuos peligrosos con metales pesados y electrolitos.`,
+    p2: `Requieren sistemas de posconsumo; muchos comercios tienen contenedores.`,
+    degradacion: 'No aplica (peligroso).',
+    r1: `Gestión: depositar en puntos oficiales de recolección de pilas.`,
+    r2: `Seguridad: no abrir ni quemar; almacenar en seco y fuera del alcance de niños.`
+  },
+
+  /* ========= TEXTILES ========= */
+  'textil-sintetico': {
+    title: 'Textil sintético (poliéster, nylon)',
+    p1: `Fibras derivadas del petróleo; su lavado libera microfibras plásticas.`,
+    p2: `Difícil reciclaje mecánico si hay mezclas; reuso y rediseño son preferibles.`,
+    degradacion: 'Décadas–siglos.',
+    r1: `Aprovechamiento: donación, reparación, upcycling; reciclaje químico en iniciativas piloto.`,
+    r2: `Prevención: usar bolsas de retención de microfibras al lavar; comprar durables.`
+  },
+
+  'textil-algodon': {
+    title: 'Textil de algodón',
+    p1: `Fibra natural, biodegradable en condiciones controladas.`,
+    p2: `Los tintes/acabados pueden dificultar el reciclaje; mejor reusar y reparar primero.`,
+    degradacion: 'Meses–años (según condiciones).',
+    r1: `Aprovechamiento: donación, trapo industrial, reciclaje a fibras cortas.`,
+    r2: `Consejo: compras responsables y prolongar la vida útil con cuidados.`
+  },
+
+  /* ========= E-RESIDUOS PEQUEÑOS ========= */
+  'electronicos-peq': {
+    title: 'Electrónicos pequeños (cargadores, cables, mouse)',
+    p1: `Contienen metales y plásticos valiosos; manejo inadecuado libera sustancias peligrosas.`,
+    p2: `Existen campañas y puntos de posconsumo para su recuperación segura.`,
+    degradacion: 'No aplica (mezcla compleja).',
+    r1: `Aprovechamiento: entregar a gestores/retail con programas de e-waste; recuperación de metales.`,
+    r2: `Seguridad: no desechar en bolsa común; evitar romper baterías.`
+  }
+};
+
+    const listEl   = document.getElementById('res-list');
+    const searchEl = document.getElementById('search-residuos');
+    const resCount = document.getElementById('res-count');
+
+    function renderExplorador(){
+      const q = (searchEl.value||'').toLowerCase().trim();
+      let items = RES;
+      if(q){
+        items = items.filter(r =>
+          r.titulo.toLowerCase().includes(q) ||
+          r.subtitulo.toLowerCase().includes(q) ||
+          r.terms.join(' ').toLowerCase().includes(q)
+        );
+      }
+      resCount.textContent = `${items.length} resultado${items.length===1?'':'s'}`;
+      listEl.innerHTML = items.map(it => `
+        <article class="card" data-id="${it.id}">
+          <h4>${it.titulo}</h4>
+          <p class="sub">${it.subtitulo}</p>
+          <span class="etik">${it.etiqueta}</span>
+        </article>
+      `).join('');
+      [...listEl.querySelectorAll('.card')].forEach(el=>{
+        el.addEventListener('click',()=>openMaterial(el.getAttribute('data-id')));
+      });
+    }
+    searchEl.addEventListener('input', renderExplorador);
+    renderExplorador();
+
+    document.querySelectorAll('.chip[data-reading]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const k = btn.getAttribute('data-reading');
+        const rd = READINGS[k] || READINGS.todos;
+        abrirModal(`<h2 id="modal-title">${rd.title}</h2>${rd.html}`);
+      });
+    });
+
+    function abrirModal(html){
+      document.getElementById('modal-body').innerHTML = html;
+      document.getElementById('modal').classList.add('show');
+    }
+    function cerrarModal(){
+      document.getElementById('modal').classList.remove('show');
+      document.getElementById('modal-body').innerHTML = '';
+    }
+    document.getElementById('modal').addEventListener('click', (e)=>{
+      if(e.target.id==='modal') cerrarModal();
+    });
+
+    function openMaterial(id){
+      const d = MAT_DETAILS[id];
+      if(!d){ abrirModal(`<h2>Sin ficha</h2><p>No hay detalle para este material.</p>`); return; }
+      const compostBlock = d.compost ? `<div class="seccion"><h3>🪱 Compost</h3>${d.compost}</div>` : '';
+      abrirModal(`
+        <h2>${d.title}</h2>
+        <div class="seccion">
+          <h3>Qué es y características</h3>
+          <p>${d.p1}</p><p>${d.p2}</p>
+        </div>
+        <div class="seccion"><h3>⏳ Tiempo de degradación</h3><p><b>${d.degradacion}</b></p></div>
+        <div class="seccion"><h3>♻️ Aprovechamiento y reuso</h3><p>${d.r1}</p><p>${d.r2}</p></div>
+        ${compostBlock}
+      `);
+    }
+
+    /* ==================== CONTENIDO: CSC + APA7 (AMPLIADO) — FASE 2 (COMPLETO) ==================== */
+    const baseDatos = {
+      "plasticos": {
+        "titulo": "♻️ PLÁSTICOS",
+        "descripcion":
+          "Polímeros ligeros y resistentes con alto valor funcional, pero persistentes en el ambiente. El enfoque CSC conecta ciencia de materiales, salud, regulación, mercados y la dignidad laboral de los recicladores. <b>Caneca:</b> blanca.",
+        "tipos": [
+          { "nombre": "📚 Pestañas CSC (clic para abrir)", "info": `
+            <details><summary>🧪 Ciencia: qué es y por qué persiste</summary>
+              <p>Los plásticos son <b>macromoléculas</b> (polímeros) con cadenas de carbono. No se “desaparecen”: se <b>fragmentan</b> por UV y abrasión en micro y nanoplásticos que entran a suelos, ríos y organismos.</p>
+              <p>Los <b>aditivos</b> (plastificantes, pigmentos, retardantes de llama) mejoran propiedades pero abren preguntas de <b>toxicidad</b> y migración. Se investiga su presencia en agua y sedimentos.</p>
+              <p>La <b>huella climática</b> incluye extracción, polimerización y transporte. Prevenir, reducir, reusar y, por último, reciclar.</p>
+            </details>
+            <details><summary>🤝 Social: actores y trabajo</summary>
+              <p>El sistema de aprovechamiento se sostiene con <b>recicladores de oficio</b>. Su ingreso depende de <b>calidad</b> (limpio y seco), <b>peso</b> y acuerdos (rutas, pesajes y pagos).</p>
+              <p>Escuela y familias pueden <b>entregar directo</b> a organizaciones de base, publicar pesajes y promover compras con contenido reciclado.</p>
+            </details>
+            <details><summary>⚖️ Política: prohibir, sustituir o reusar</summary>
+              <p>La <b>Ley 2232</b> elimina gradualmente productos de un solo uso; la <b>REP</b> obliga a productores a hacerse cargo del posconsumo. Los <b>sistemas de retorno</b> requieren lavado, recarga e incentivos.</p>
+            </details>
+            <details><summary>🔁 Economía circular: jerarquía</summary>
+              <ul>
+                <li><b>Prevenir</b> → <b>Reducir</b> → <b>Reutilizar</b> → <b>Reciclar</b>.</li>
+                <li>Separar: <b>enjuagar</b>, <b>secar</b>, <b>aplanar</b>, <b>tapas</b> por aparte.</li>
+                <li>Compra pública con contenido reciclado.</li>
+              </ul>
+            </details>
+            <details><summary>🩺 Salud: microplásticos</summary>
+              <p>Se detectan en agua y organismos. Se recomiendan <b>reducción en la fuente</b> y capturas de fibras (lavado de textiles sintéticos).</p>
+            </details>
+            <details><summary>🧩 Actividades sugeridas</summary>
+              <ol>
+                <li>Auditoría de canecas: pesar, clasificar y plan de mejora.</li>
+                <li>Entrevista a una asociación de recicladores: mapa de actores.</li>
+                <li>Debate: “¿Prohibiciones o reuso?” con argumentos técnicos y sociales.</li>
+              </ol>
+            </details>
+          `},
+          { "nombre":"🛠️ Guía de separación y limpieza", "info": `
+            <ul>
+              <li>Enjuagar envases grasosos y <b>secar</b> antes de entregar.</li>
+              <li><b>Aplanar</b> botellas (PET) y <b>separar tapas</b> (PP).</li>
+              <li>Evitar mezclar con orgánicos: baja el valor del material.</li>
+              <li>Preferir <b>reutilizables</b> y retornables.</li>
+            </ul>
+          `},
+          { "nombre":"PET (1) – Bebidas", "info":"Degradación: 400–500 años. Muy reciclable (textil, nuevas botellas). <details><summary>Buenas prácticas</summary>Enjuagar, aplanar, retirar anillos cuando se pueda.</details>" },
+          { "nombre":"HDPE (2) – Leche/detergentes", "info":"100–300 años. Alta demanda (tubería, madera plástica)." },
+          { "nombre":"PVC (3) – Tuberías/cables", "info":">1000 años. Evitar incineración por tóxicos; gestores especializados." },
+          { "nombre":"LDPE (4) – Bolsas/films", "info":"Complejo si está sucio o muy delgado. Reutilizar o sustituir por telas." },
+          { "nombre":"PP (5) – Tapas/yogur", "info":"Reciclable; separar de envases mejora el valor." },
+          { "nombre":"PS (6) – Icopor", "info":"Voluminoso y poco rentable; preferir recipientes retornables. Puntos específicos en algunos municipios." }
+        ],
+        "leyes": [
+          { "nombre":"Resolución 2184 de 2019 (código de colores)", "descripcion":"Define blanco (aprovechables), negro (no aprovechables) y verde (orgánicos). Obliga separación en la fuente y mejora calidad del material.", "link":"https://www.funcionpublica.gov.co/eva/gestornormativo/" },
+          { "nombre":"Decreto 596 de 2016 (recicladores de oficio)", "descripcion":"Reconoce e integra a recicladores al servicio público de aprovechamiento: rutas, pesajes y pagos.", "link":"https://www.funcionpublica.gov.co/eva/gestornormativo/" },
+          { "nombre":"Ley 2232 de 2022 (plásticos de un solo uso)", "descripcion":"Prohíbe progresivamente categorías de un solo uso y promueve sustitutos y/o reuso con transición productiva.", "link":"https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=186285" }
+        ],
+        "problemas": [
+          { "titulo":"Microplásticos y salud", "descripcion":"Presencia en ríos, suelos y agua potable; se investigan efectos. Priorizar reducción y captura de fibras textiles." },
+          { "titulo":"Condiciones de trabajo", "descripcion":"La intermediación y la informalidad recortan ingresos; contratos municipales deben priorizar organizaciones de base con precio justo." },
+          { "titulo":"Mercados inestables", "descripcion":"El valor del material fluctúa; almacenar limpio y seco estabiliza ingresos locales." }
+        ],
+        "referencias": [
+          "Congreso de la República de Colombia. (2022). Ley 2232 de 2022 (plásticos de un solo uso). Gestor Normativo.",
+          "Ministerio de Ambiente y Desarrollo Sostenible. (2019). Resolución 2184 de 2019.",
+          "Ministerio de Vivienda, Ciudad y Territorio. (2016). Decreto 596 de 2016.",
+          "United Nations Environment Programme. (2021). From Pollution to Solution."
+        ]
+      },
+
+      "papel": {
+        "titulo": "📄 PAPEL",
+        "descripcion":
+          "Se recicla 5–7 veces si está limpio y seco. La CSC vincula consumo responsable, deforestación, huella hídrica y compras verdes. <b>Caneca:</b> blanca.",
+        "tipos": [
+          { "nombre": "📚 Pestañas CSC (clic para abrir)", "info": `
+            <details><summary>🧪 Ciencia y ciclo de fibra</summary>
+              <p>La celulosa se debilita en cada reciclaje; por eso se mezcla <b>fibra virgen</b> con reciclada. La humedad y la grasa arruinan lotes.</p>
+            </details>
+            <details><summary>🤝 Social y escuela</summary>
+              <p>Metas PRAE: reducción de impresiones, doble cara, digitalización, carteleras compartidas. Publicar resultados mensuales motiva a los cursos.</p>
+            </details>
+            <details><summary>⚖️ Política y compras públicas</summary>
+              <p>La compra con <b>contenido reciclado</b> dinamiza el mercado y puede exigirse en pliegos.</p>
+            </details>
+            <details><summary>🧩 Actividades</summary>
+              <ol>
+                <li>Reto “Cero fotocopias” por una semana.</li>
+                <li>Papel reciclado artesanal para afiches de aula.</li>
+              </ol>
+            </details>
+          `},
+          { "nombre":"🛠️ Guía práctica", "info": `
+            <ul>
+              <li>Retirar espirales y clips; <b>mantener seco</b>.</li>
+              <li>Periódico/revistas: apilar y amarrar.</li>
+              <li>Papel plastificado/encerado: verificar gestor especializado.</li>
+            </ul>
+          `},
+          { "nombre":"Papel oficina/cuadernos", "info":"Degradación: 2–6 meses. Alta reciclabilidad si está seco." },
+          { "nombre":"Periódico y revistas", "info":"Reciclables para fabricar nuevos papeles y cartones." },
+          { "nombre":"Papel plastificado/encerado", "info":"Difícil por capas compuestas; buscar puntos especializados." }
+        ],
+        "leyes": [
+          { "nombre":"Resolución 2184 de 2019", "descripcion":"Incluye papel/cartón como aprovechables (caneca blanca) y obliga separación.", "link":"https://www.funcionpublica.gov.co/eva/gestornormativo/" },
+          { "nombre":"PGIRS municipales", "descripcion":"Metas, rutas y actores de aprovechamiento; posibles incentivos para instituciones educativas." }
+        ],
+        "problemas": [
+          { "titulo":"Deforestación y agua", "descripcion":"La demanda de fibra presiona bosques y huella hídrica. Prioridad: prevenir, reducir, reutilizar, reciclar." },
+          { "titulo":"Contaminación del material", "descripcion":"Grasa/comida arruinan lotes; se requieren puntos secos y señalización." }
+        ],
+        "referencias": [
+          "IDEAM. (2023). Boletín de deforestación en Colombia.",
+          "Ministerio de Ambiente y Desarrollo Sostenible. (2019). Resolución 2184 de 2019."
+        ]
+      },
+
+      "carton": {
+        "titulo": "📦 CARTÓN",
+        "descripcion":
+          "De alto valor en reciclaje; fuente clave de ingreso para recicladores. Mantenerlo <b>seco</b> y <b>aplanado</b>. <b>Caneca:</b> blanca.",
+        "tipos": [
+          { "nombre":"📚 Pestañas CSC (clic para abrir)", "info": `
+            <details><summary>🔁 Economía y logística</summary>
+              <p>Con <b>bodegas secas</b> y <b>calendarios</b> con asociaciones de recicladores, sube la recuperación. La humedad lo devalúa.</p>
+            </details>
+            <details><summary>🤝 Gobernanza local</summary>
+              <p>Convenios escuela–organización: actas de entrega, pesajes, precio por kilo y transparencia pública. Evita que intermediarios capten el valor.</p>
+            </details>
+            <details><summary>🧩 Actividades</summary>
+              <ul>
+                <li>Jornada de “aplanatón” y señalización de bodegas.</li>
+                <li>Mapa de puntos de acopio de multilaminados (Tetra Pak).</li>
+              </ul>
+            </details>
+          `},
+          { "nombre":"🛠️ Guía práctica", "info": `
+            <ul>
+              <li>Aplanar cajas; retirar cintas cuando sea posible.</li>
+              <li>Evitar humedad: pierde valor y contamina otros.</li>
+              <li>Multilaminados: lavar, secar y llevar a puntos específicos.</li>
+            </ul>
+          `},
+          { "nombre":"Cartón corrugado (cajas)", "info":"Degradación: ~1 año si se humedece. Aplanar y mantener seco." },
+          { "nombre":"Multilaminados (Tetra Pak)", "info":"Reciclaje en plantas específicas; separar lavado y seco." }
+        ],
+        "leyes": [
+          { "nombre":"Resolución 2184 de 2019", "descripcion":"Reconoce cartón como aprovechable y soporta rutas selectivas.", "link":"https://www.funcionpublica.gov.co/eva/gestornormativo/" },
+          { "nombre":"Responsabilidad Extendida del Productor (REP)", "descripcion":"Programas de envases/empaques que financian acopio y reciclaje." }
+        ],
+        "problemas": [
+          { "titulo":"Competencia por material", "descripcion":"Al subir el precio, intermediarios desplazan a recicladores de base; los contratos escolares pueden priorizarlos." },
+          { "titulo":"Infraestructura escolar", "descripcion":"Sin bodega seca y calendarios, se pierde calidad. Señalizar y programar recolecciones." }
+        ],
+        "referencias": [
+          "MinAmbiente. (2019). Resolución 2184 de 2019.",
+          "MinAmbiente. (s. f.). Lineamientos de economía circular para envases y empaques."
+        ]
+      },
+
+      "organico": {
+        "titulo": "🌱 ORGÁNICOS",
+        "descripcion":
+          "Residuos biodegradables (cocina/poda). En rellenos emiten <b>metano</b>; mejor compostaje o biodigestión. En CSC: hábitos, huertas, PGIRS. <b>Caneca:</b> verde.",
+        "tipos": [
+          { "nombre":"📚 Pestañas CSC (clic para abrir)", "info": `
+            <details><summary>🧪 Ciencia del compost</summary>
+              <p>El compost es descomposición aeróbica. Mezclar <b>material seco</b> (hojas, ramas, cartón sin tinta) con <b>húmedo</b> (restos vegetales) y airear para evitar olores.</p>
+            </details>
+            <details><summary>🌍 Clima y PGIRS</summary>
+              <p>Desviar orgánicos reduce <b>CH₄</b> en rellenos y lixiviados. Los PGIRS pueden financiar pilotos de compostaje escolar/comunitario.</p>
+            </details>
+            <details><summary>🧩 Actividades</summary>
+              <ul>
+                <li>Monitoreo de temperatura y humedad del compost (registros semanales).</li>
+                <li>Huerta escolar con aplicación del compost y evaluación de suelos.</li>
+              </ul>
+            </details>
+          `},
+          { "nombre":"🛠️ Guía práctica (compost)", "info": `
+            <ul>
+              <li>Relación orientativa: <b>2 secas</b> : <b>1 húmeda</b>.</li>
+              <li>Airear semanalmente; humedad como “esponja escurrida”.</li>
+              <li>Evitar carnes, lácteos y aceites en compost abierto (usar sistemas cerrados si se incluyen).</li>
+            </ul>
+          `},
+          { "nombre":"Restos vegetales", "info":"Cáscaras y restos de frutas/verduras; ideales para compost." },
+          { "nombre":"Café, té, cáscara de huevo", "info":"Aportan nitrógeno y calcio; triturar cáscaras acelera el proceso." }
+        ],
+        "leyes": [
+          { "nombre":"Resolución 2184 de 2019 (verde = orgánicos)", "descripcion":"Obliga separación de orgánicos y fomenta su aprovechamiento (compost/biodigestión).", "link":"https://www.funcionpublica.gov.co/eva/gestornormativo/" },
+          { "nombre":"PGIRS municipales", "descripcion":"Incluyen metas y líneas para orgánicos; pilotos escolares y comunitarios." }
+        ],
+        "problemas": [
+          { "titulo":"Emisiones de metano", "descripcion":"En rellenos sanitarios los orgánicos emiten CH₄; el compostaje reduce GEI y devuelve nutrientes al suelo." },
+          { "titulo":"Cultura y logística", "descripcion":"Faltan puntos de entrega y hábitos; la escuela puede liderar pilotos demostrativos con la comunidad." }
+        ],
+        "referencias": [
+          "IPCC. (2021). Climate Change 2021: The Physical Science Basis (AR6).",
+          "Ministerio de Ambiente y Desarrollo Sostenible. (2019). Resolución 2184 de 2019."
+        ]
+      }
+    };
+
+    /* ====== FIN baseDatos Fase 2 ====== */
+
+    console.log('Sistema listo. Clases disponibles:', Object.keys(baseDatos));
+  </script>
+</body>
+</html>
